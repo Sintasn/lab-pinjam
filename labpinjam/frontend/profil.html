@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profil Anggota Tim — LabPinjam</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark">LP</span>
+        <span class="brand-text">
+          <strong>LabPinjam</strong>
+          <span>Sistem Peminjaman Alat Lab</span>
+        </span>
+      </a>
+      <nav class="nav-group" aria-label="Navigasi utama">
+        <a class="nav-link" href="index.html">Aplikasi</a>
+        <a class="nav-link active" href="profil.html" aria-current="page">Profil Tim</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-content">
+        <span class="hero-pill">Tugas Komputasi Awan</span>
+        <h1>Profil Anggota Kelompok Trio</h1>
+        <p>
+          Halaman khusus yang memuat seluruh profil anggota kelompok pengembang aplikasi
+          <strong>LabPinjam</strong>.
+        </p>
+      </div>
+    </section>
+
+    <section class="meta-strip" aria-label="Informasi tugas">
+      <div class="meta-item">
+        <small>Jumlah Anggota</small>
+        <strong id="member-count">3 Mahasiswa</strong>
+      </div>
+      <div class="meta-item">
+        <small>Mata Kuliah</small>
+        <strong>Komputasi Awan</strong>
+      </div>
+      <div class="meta-item">
+        <small>Institusi</small>
+        <strong>Telkom University Purwokerto</strong>
+      </div>
+    </section>
+
+    <div class="team-header">
+      <div>
+        <h2>Daftar Anggota Kelompok</h2>
+        <p>Tim yang berkolaborasi membangun, mendesain, dan men-deploy LabPinjam.</p>
+      </div>
+      <a class="btn ghost" href="index.html">&larr; Kembali ke Aplikasi</a>
+    </div>
+
+    <section class="team-grid" id="team-grid" aria-label="Kartu profil anggota"></section>
+
+    <section class="about-grid" aria-label="Tentang proyek">
+      <div class="card about-card">
+        <h3>Tentang Aplikasi LabPinjam</h3>
+        <p>
+          LabPinjam adalah sistem peminjaman alat laboratorium berbasis HTTP (tanpa database,
+          data tersimpan di memori dan akan reset saat backend restart). Fitur mencakup registrasi
+          dan login, manajemen mahasiswa &amp; alat oleh admin, serta peminjaman dan pengembalian alat.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>&copy; 2026 LabPinjam &mdash; Komputasi Awan, Telkom University Purwokerto</span>
+    </div>
+  </footer>
+
+  <script>
+    const TEAM_MEMBERS = [
+      {
+        nama: "Sinta Sintiani",
+        nim: "103112430047",
+        prodi: "S1 Informatika",
+        warna: "linear-gradient(135deg, #1E3A8A, #3B82F6)",
+        foto: ""
+      },
+      {
+        nama: "Hilda Rizky Aulia",
+        nim: "103112430069",
+        prodi: "S1 Informatika",
+        warna: "linear-gradient(135deg, #0F766E, #14B8A6)",
+        foto: ""
+      },
+      {
+        nama: "Risky Cahyu",
+        nim: "103112430121",
+        prodi: "S1 Informatika",
+        warna: "linear-gradient(135deg, #B45309, #F59E0B)",
+        foto: ""
+      }
+    ];
+
+    const esc = (v) =>
+      String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+    const getInitials = (name) => {
+      const parts = String(name).trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 0) return "?";
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    };
+
+    document.getElementById("member-count").textContent = `${TEAM_MEMBERS.length} Mahasiswa`;
+
+    document.getElementById("team-grid").innerHTML = TEAM_MEMBERS.map((m) => `
+      <article class="member-card">
+        <div class="avatar" style="background:${esc(m.warna || 'var(--primary)')}">
+          ${m.foto
+            ? `<img src="${esc(m.foto)}" alt="Foto ${esc(m.nama)}" loading="lazy">`
+            : esc(getInitials(m.nama))}
+        </div>
+        <h3 class="member-name">${esc(m.nama)}</h3>
+        <div class="member-nim">NIM: ${esc(m.nim)}</div>
+        <div class="member-class">${esc(m.prodi)}</div>
+      </article>
+    `).join("");
+  </script>
+</body>
+</html>

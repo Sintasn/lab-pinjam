@@ -9,7 +9,7 @@ input,select{padding:10px;border:1px solid #CBD5E1;border-radius:8px;margin:4px}
 button{background:#1E3A8A;color:#fff;border:0;border-radius:8px;padding:9px 14px;margin:2px;cursor:pointer}button.alt{background:#F59E0B;color:#0F172A}
 .stats{display:flex;gap:16px}.stats .card{flex:1;text-align:center}.stats b{font-size:28px;display:block;color:#1E3A8A}
 table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #E2E8F0;text-align:left}.wrap{overflow-x:auto}
-</style><header><h1>LabPinjam</h1><nav id="nav"></nav></header><main id="app"></main>
+</style><header><h1>LabPinjam</h1><div style="display:flex;align-items:center;gap:8px"><nav id="nav"></nav><a href="profil.html" style="background:#F59E0B;color:#0F172A;border-radius:8px;padding:8px 14px;font-size:13.333px;text-decoration:none;font-weight:600">Profil Tim</a></div></header><main id="app"></main>
 <script>
 const API=location.port==="8000"?`http://${location.hostname}:5000/api`:"/api";
 let me=null,tab="dashboard";
