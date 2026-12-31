@@ -1,58 +1,333 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LabPinjam</title>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600&family=Inter&display=swap" rel="stylesheet">
-<style>
-body{margin:0;background:#F8FAFC;font-family:Inter,sans-serif;color:#0F172A}h1,h2{font-family:Poppins,sans-serif}
-header{background:#1E3A8A;color:#fff;padding:12px 24px;display:flex;justify-content:space-between;align-items:center}header h1{font-size:20px;margin:0}
-main{max-width:900px;margin:auto;padding:20px}.card{background:#fff;border-radius:12px;box-shadow:0 2px 8px #0001;padding:16px;margin-bottom:16px}
-.auth{max-width:340px;margin:30px auto}.auth input,.auth button{width:100%;box-sizing:border-box;margin:5px 0}
-input,select{padding:10px;border:1px solid #CBD5E1;border-radius:8px;margin:4px}
-button{background:#1E3A8A;color:#fff;border:0;border-radius:8px;padding:9px 14px;margin:2px;cursor:pointer}button.alt{background:#F59E0B;color:#0F172A}
-.stats{display:flex;gap:16px}.stats .card{flex:1;text-align:center}.stats b{font-size:28px;display:block;color:#1E3A8A}
-table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #E2E8F0;text-align:left}.wrap{overflow-x:auto}
-</style><header><h1>LabPinjam</h1><div style="display:flex;align-items:center;gap:8px"><nav id="nav"></nav><a href="profil.html" style="background:#F59E0B;color:#0F172A;border-radius:8px;padding:8px 14px;font-size:13.333px;text-decoration:none;font-weight:600">Profil Tim</a></div></header><main id="app"></main>
-<script>
-const API=location.port==="8000"?`http://${location.hostname}:5000/api`:"/api";
-let me=null,tab="dashboard";
-const $=s=>document.querySelector(s),esc=v=>String(v??"-").replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
-async function api(path,method="GET",body){
-  const r=await fetch(`${API}/${path}`,{method,headers:{"Content-Type":"application/json",Authorization:me?.token||""},body:body&&JSON.stringify(body)});
-  const d=await r.json(); if(!r.ok){alert(d.error||"Gagal");throw d} return d}
-const inp=(n,l,t="text")=>`<input name="${n}" placeholder="${l}" aria-label="${l}" type="${t}" required>`;
-const data=f=>Object.fromEntries(new FormData(f));
-const btn=(label,fn,cls="")=>`<button type="button" class="${cls}" onclick="${fn}">${label}</button>`;
-const table=(head,rows)=>`<div class="card wrap"><table><tr>${head.map(x=>`<th>${x}</th>`).join("")}</tr>${rows.join("")}</table></div>`;
-function auth(reg){$("#nav").innerHTML="";$("#app").innerHTML=`<form class="card auth"><h2>${reg?"Daftar":"Masuk"}</h2>
-${reg?inp("nim","NIM")+inp("nama","Nama"):""}${inp("email","Email","email")}${inp("password","Password","password")}${reg?inp("confirm","Konfirmasi password","password"):""}
-<button>${reg?"DAFTAR":"MASUK"}</button>${btn(reg?"Sudah punya akun? Login":"Belum punya akun? Daftar",`auth(${!reg})`,"alt")}</form>`;
-$("form").onsubmit=async e=>{e.preventDefault();const d=data(e.target);
-  if(reg){if(d.password!==d.confirm)return alert("Password tidak sama");await api("register","POST",d);auth(false)}
-  else{me=await api("login","POST",d);tab="dashboard";show()}}}
-const FIELDS={mahasiswa:["nim","nama","prodi"],alat:["id_alat","nama","kategori","stok"]};
-let cache={},editing=null;
-async function show(t=tab){tab=t;editing=null;const admin=me.role==="admin";
-  $("#nav").innerHTML=(admin?["dashboard","mahasiswa","alat","peminjaman"]:["dashboard"]).map(x=>btn(x,`show('${x}')`)).join("")+btn("Keluar","me=null;auth()","alt");
-  const [alat,pin]=await Promise.all([api("alat"),api("peminjaman")]);
-  const mhs=admin?await api("mahasiswa"):[];cache={alat,mahasiswa:mhs,peminjaman:pin};
-  let h="";
-  if(FIELDS[t]){const f=FIELDS[t];
-    h=`<form class="card" id="crud">${f.map(k=>inp(k,k)).join("")}<button>Simpan</button>${btn("Batal","show()","alt")}</form>`+
-    table([...f,"Aksi"],cache[t].map((x,i)=>`<tr>${f.map(k=>`<td>${esc(x[k])}</td>`).join("")}<td>${btn("Edit",`edit(${i})`)}${btn("Hapus",`del('${t}',${i})`,"alt")}</td></tr>`))}
-  else{
-    if(t==="dashboard")h=`<div class="stats">${[["Total Alat",alat.length],["Sedang Dipinjam",pin.filter(p=>p.status!=="Kembali").length],["Terlambat",pin.filter(p=>p.status==="Terlambat").length]].map(s=>`<div class="card">${s[0]}<b>${s[1]}</b></div>`).join("")}</div>`;
-    if(!admin)h+=`<input placeholder="Cari alat..." oninput="search(this.value)">`+table(["Alat","Kategori","Stok"],alat.map(a=>`<tr><td>${esc(a.nama)}</td><td>${esc(a.kategori)}</td><td>${a.stok}</td></tr>`));
-    else h+=`<input placeholder="Cari peminjaman..." oninput="search(this.value)">`;
-    h+=`<form class="card" id="loan">${admin?`<select name="nim">${mhs.map(m=>`<option value="${esc(m.nim)}">${esc(m.nama)}</option>`)}</select>`:""}
-    <select name="id_alat">${alat.map(a=>`<option value="${esc(a.id_alat)}">${esc(a.nama)}</option>`)}</select>${inp("jumlah","Jumlah","number")}
-    <label>Pinjam ${inp("tgl_pinjam","Tanggal pinjam","date")}</label><label>Kembali ${inp("batas_kembali","Batas kembali","date")}</label><button>Ajukan</button></form>`+
-    table(["Nama","Alat","Jumlah","Batas Kembali","Status","Aksi"],pin.map((p,i)=>`<tr><td>${esc(p.nama)}</td><td>${esc(p.alat)}</td><td>${p.jumlah}</td><td>${p.batas_kembali}</td><td>${p.status}</td><td>${admin?(p.status!=="Kembali"?btn("Kembalikan",`back(${i})`):"")+btn("Ubah batas",`due(${i})`)+btn("Hapus",`del('peminjaman',${i})`,"alt"):"-"}</td></tr>`))}
-  $("#app").innerHTML=h;
-  if($("#loan"))$("#loan").onsubmit=async e=>{e.preventDefault();await api("peminjaman","POST",data(e.target));show()};
-  if($("#crud"))$("#crud").onsubmit=async e=>{e.preventDefault();await api(editing===null?t:`${t}/${encodeURIComponent(editing)}`,editing===null?"POST":"PUT",data(e.target));show()}}
-const id=(t,i)=>encodeURIComponent(cache[t][i][{mahasiswa:"nim",alat:"id_alat",peminjaman:"id_pinjam"}[t]]);
-function edit(i){const x=cache[tab][i];editing=x[FIELDS[tab][0]];FIELDS[tab].forEach(k=>$(`#crud [name=${k}]`).value=x[k])}
-async function del(t,i){if(confirm("Hapus data?")){await api(`${t}/${id(t,i)}`,"DELETE");show()}}
-async function back(i){await api(`peminjaman/${id("peminjaman",i)}`,"PUT",{kembali:true});show()}
-async function due(i){const d=prompt("Batas baru (YYYY-MM-DD)");if(d){await api(`peminjaman/${id("peminjaman",i)}`,"PUT",{batas_kembali:d});show()}}
-function search(q){document.querySelectorAll("table tr+tr").forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q.toLowerCase()))}
-auth();
-</script>
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LabPinjam — Sistem Peminjaman Alat Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="index.html">
+        <span class="brand-mark">LP</span>
+        <span class="brand-text">
+          <strong>LabPinjam</strong>
+          <span>Sistem Peminjaman Alat Lab</span>
+        </span>
+      </a>
+      <nav class="nav-group" aria-label="Navigasi utama">
+        <span id="nav" class="nav-group"></span>
+        <a class="nav-link active" id="nav-app" href="index.html" aria-current="page">Aplikasi</a>
+        <a class="nav-link" href="profil.html">Profil Tim</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="app" class="container container-narrow"></main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>&copy; 2026 LabPinjam &mdash; Komputasi Awan, Telkom University Purwokerto</span>
+    </div>
+  </footer>
+
+  <script>
+    const API = location.port === "8000"
+      ? `http://${location.hostname}:5000/api`
+      : "/api";
+
+    let me = null;
+    let tab = "dashboard";
+    let cache = {};
+    let editing = null;
+
+    const $ = (s) => document.querySelector(s);
+    const esc = (v) =>
+      String(v ?? "-").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+    function showNotice(message, type = "error") {
+      const existing = $("#notice");
+      if (existing) existing.remove();
+      const div = document.createElement("div");
+      div.id = "notice";
+      div.className = `alert alert-${type}`;
+      div.innerHTML = `<span>${esc(message)}</span>`;
+      $("#app").prepend(div);
+    }
+
+    async function api(path, method = "GET", body) {
+      let r;
+      try {
+        r = await fetch(`${API}/${path}`, {
+          method,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: me?.token || ""
+          },
+          body: body && JSON.stringify(body)
+        });
+      } catch {
+        const msg = "Tidak dapat terhubung ke server backend API.";
+        showNotice(msg, "info");
+        throw new Error(msg);
+      }
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        showNotice(d.error || "Terjadi kesalahan saat memproses permintaan.");
+        throw d;
+      }
+      return d;
+    }
+
+    const formField = (n, l, t = "text") =>
+      `<div class="form-field"><label for="f-${n}">${l}</label><input id="f-${n}" name="${n}" placeholder="${l}" type="${t}" required></div>`;
+
+    const data = (f) => Object.fromEntries(new FormData(f));
+
+    const btn = (label, fn, cls = "") =>
+      `<button type="button" class="${cls}" onclick="${fn}">${label}</button>`;
+
+    const table = (head, rows, emptyText = "Belum ada data.") =>
+      `<div class="card wrap"><table><thead><tr>${head.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${
+        rows.length
+          ? rows.join("")
+          : `<tr><td class="empty-cell" colspan="${head.length}">${esc(emptyText)}</td></tr>`
+      }</tbody></table></div>`;
+
+    const statusBadge = (s) => {
+      const key = String(s || "").toLowerCase();
+      return `<span class="badge badge-${esc(key)}">${esc(s)}</span>`;
+    };
+
+    function auth(reg = false) {
+      $("#nav").innerHTML = "";
+      $("#nav-app").hidden = false;
+      $("#app").innerHTML = `
+        <div class="auth-wrapper">
+          <form class="card auth-card" id="auth-form">
+            <div class="auth-header">
+              <h2>${reg ? "Buat Akun" : "Masuk ke LabPinjam"}</h2>
+              <p>${reg ? "Daftar sebagai mahasiswa untuk meminjam alat lab." : "Kelola dan ajukan peminjaman alat laboratorium."}</p>
+            </div>
+            ${reg ? formField("nim", "NIM") + formField("nama", "Nama Lengkap") : ""}
+            ${formField("email", "Email", "email")}
+            ${formField("password", "Password", "password")}
+            ${reg ? formField("confirm", "Konfirmasi Password", "password") : ""}
+            <div class="auth-actions">
+              <button type="submit">${reg ? "DAFTAR" : "MASUK"}</button>
+              ${btn(reg ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar", `auth(${!reg})`, "ghost")}
+            </div>
+            ${!reg ? `<div class="demo-hint">Akun demo admin: <code>admin@lab.id</code> / <code>admin123</code></div>` : ""}
+          </form>
+        </div>
+      `;
+
+      $("#auth-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const d = data(e.target);
+        if (reg) {
+          if (d.password !== d.confirm) {
+            return showNotice("Password dan konfirmasi password tidak sama.");
+          }
+          await api("register", "POST", d);
+          auth(false);
+          showNotice("Registrasi berhasil. Silakan masuk dengan akun Anda.", "info");
+        } else {
+          me = await api("login", "POST", d);
+          tab = "dashboard";
+          show();
+        }
+      };
+    }
+
+    const FIELDS = {
+      mahasiswa: ["nim", "nama", "prodi"],
+      alat: ["id_alat", "nama", "kategori", "stok"]
+    };
+
+    async function show(t = tab) {
+      tab = t;
+      editing = null;
+      const admin = me.role === "admin";
+      const tabs = admin ? ["dashboard", "mahasiswa", "alat", "peminjaman"] : ["dashboard"];
+
+      $("#nav-app").hidden = true;
+      $("#nav").innerHTML =
+        tabs
+          .map((x) => btn(x, `show('${x}')`, `nav-btn ${x === t ? "is-active" : ""}`))
+          .join("") +
+        btn("Keluar", "me=null;auth()", "nav-btn alt") +
+        `<span class="nav-divider" aria-hidden="true"></span>`;
+
+      const [alat, pin] = await Promise.all([api("alat"), api("peminjaman")]);
+      const mhs = admin ? await api("mahasiswa") : [];
+      cache = { alat, mahasiswa: mhs, peminjaman: pin };
+
+      let h = "";
+      if (FIELDS[t]) {
+        const f = FIELDS[t];
+        h =
+          `<section class="hero" style="padding:28px 28px;margin-bottom:22px">
+            <div class="hero-content">
+              <h1 style="font-size:26px;margin-bottom:4px">Kelola Data ${esc(t.charAt(0).toUpperCase() + t.slice(1))}</h1>
+              <p style="font-size:14.5px">Tambah, ubah, dan hapus data ${esc(t)} laboratorium.</p>
+            </div>
+          </section>` +
+          `<form class="card form-grid" id="crud">
+            ${f.map((k) => formField(k, k)).join("")}
+            <button type="submit">Simpan</button>
+            ${btn("Batal", "show()", "ghost")}
+          </form>` +
+          table(
+            [...f, "Aksi"],
+            cache[t].map(
+              (x, i) => `<tr>${f.map((k) => `<td>${esc(x[k])}</td>`).join("")}<td>${
+                btn("Edit", `edit(${i})`, "btn-sm") +
+                btn("Hapus", `del('${t}',${i})`, "btn-sm alt")
+              }</td></tr>`
+            )
+          );
+      } else {
+        if (t === "dashboard") {
+          h =
+            `<section class="hero" style="padding:28px 28px;margin-bottom:22px">
+              <div class="hero-content">
+                <span class="hero-pill">${admin ? "Panel Admin" : "Portal Mahasiswa"}</span>
+                <h1 style="font-size:26px;margin-bottom:4px">Dashboard LabPinjam</h1>
+                <p style="font-size:14.5px">Pantau ketersediaan alat, pengajuan peminjaman, dan status pengembalian.</p>
+              </div>
+            </section>` +
+            `<div class="stats">
+              <div class="stat-card"><div class="stat-label">Total Jenis Alat</div><div class="stat-value">${alat.length}</div></div>
+              <div class="stat-card stat-warn"><div class="stat-label">Sedang Dipinjam</div><div class="stat-value">${pin.filter((p) => p.status !== "Kembali").length}</div></div>
+              <div class="stat-card stat-danger"><div class="stat-label">Terlambat</div><div class="stat-value">${pin.filter((p) => p.status === "Terlambat").length}</div></div>
+            </div>`;
+        } else {
+          h =
+            `<section class="hero" style="padding:28px 28px;margin-bottom:22px">
+              <div class="hero-content">
+                <h1 style="font-size:26px;margin-bottom:4px">Data Peminjaman</h1>
+                <p style="font-size:14.5px">Catat pengajuan baru, perpanjang batas kembali, atau tandai pengembalian.</p>
+              </div>
+            </section>`;
+        }
+
+        if (!admin) {
+          h +=
+            `<div class="toolbar"><h2 class="section-heading" style="margin:0">Daftar Alat Laboratorium</h2>
+              <input class="search-input" placeholder="Cari alat..." oninput="search(this.value)"></div>` +
+            table(
+              ["Alat", "Kategori", "Stok"],
+              alat.map(
+                (a) =>
+                  `<tr><td>${esc(a.nama)}</td><td>${esc(a.kategori)}</td><td><strong>${esc(a.stok)}</strong></td></tr>`
+              )
+            );
+        }
+
+        h +=
+          `<h2 class="section-heading">Ajukan Peminjaman</h2>
+          <form class="card form-grid" id="loan">
+            ${admin ? `<div class="form-field"><label for="f-nim">Mahasiswa</label><select id="f-nim" name="nim">${mhs.map((m) => `<option value="${esc(m.nim)}">${esc(m.nama)}</option>`).join("")}</select></div>` : ""}
+            <div class="form-field"><label for="f-id_alat">Alat</label><select id="f-id_alat" name="id_alat">${alat.map((a) => `<option value="${esc(a.id_alat)}">${esc(a.nama)}</option>`).join("")}</select></div>
+            ${formField("jumlah", "Jumlah", "number")}
+            ${formField("tgl_pinjam", "Tanggal Pinjam", "date")}
+            ${formField("batas_kembali", "Batas Kembali", "date")}
+            <button type="submit">Ajukan</button>
+          </form>
+          <div class="toolbar"><h2 class="section-heading" style="margin:0">Riwayat Peminjaman</h2>
+            ${admin ? `<input class="search-input" placeholder="Cari peminjaman..." oninput="search(this.value)">` : ""}</div>` +
+          table(
+            ["Nama", "Alat", "Jumlah", "Batas Kembali", "Status", "Aksi"],
+            pin.map(
+              (p, i) => `<tr>
+                <td>${esc(p.nama)}</td>
+                <td>${esc(p.alat)}</td>
+                <td>${esc(p.jumlah)}</td>
+                <td>${esc(p.batas_kembali)}</td>
+                <td>${statusBadge(p.status)}</td>
+                <td>${
+                  admin
+                    ? (p.status !== "Kembali" ? btn("Kembalikan", `back(${i})`, "btn-sm") : "") +
+                      btn("Ubah batas", `due(${i})`, "btn-sm ghost") +
+                      btn("Hapus", `del('peminjaman',${i})`, "btn-sm alt")
+                    : "-"
+                }</td>
+              </tr>`
+            ),
+            "Belum ada transaksi peminjaman."
+          );
+      }
+
+      $("#app").innerHTML = h;
+
+      if ($("#loan")) {
+        $("#loan").onsubmit = async (e) => {
+          e.preventDefault();
+          await api("peminjaman", "POST", data(e.target));
+          show();
+        };
+      }
+      if ($("#crud")) {
+        $("#crud").onsubmit = async (e) => {
+          e.preventDefault();
+          await api(
+            editing === null ? t : `${t}/${encodeURIComponent(editing)}`,
+            editing === null ? "POST" : "PUT",
+            data(e.target)
+          );
+          show();
+        };
+      }
+    }
+
+    const id = (t, i) =>
+      encodeURIComponent(
+        cache[t][i][{ mahasiswa: "nim", alat: "id_alat", peminjaman: "id_pinjam" }[t]]
+      );
+
+    function edit(i) {
+      const x = cache[tab][i];
+      editing = x[FIELDS[tab][0]];
+      FIELDS[tab].forEach((k) => {
+        $(`#crud [name=${k}]`).value = x[k];
+      });
+    }
+
+    async function del(t, i) {
+      if (confirm("Hapus data?")) {
+        await api(`${t}/${id(t, i)}`, "DELETE");
+        show();
+      }
+    }
+
+    async function back(i) {
+      await api(`peminjaman/${id("peminjaman", i)}`, "PUT", { kembali: true });
+      show();
+    }
+
+    async function due(i) {
+      const d = prompt("Batas baru (YYYY-MM-DD)");
+      if (d) {
+        await api(`peminjaman/${id("peminjaman", i)}`, "PUT", { batas_kembali: d });
+        show();
+      }
+    }
+
+    function search(q) {
+      const needle = q.toLowerCase();
+      document.querySelectorAll("tbody tr").forEach((r) => {
+        if (!r.querySelector(".empty-cell")) {
+          r.hidden = !r.textContent.toLowerCase().includes(needle);
+        }
+      });
+    }
+
+    auth();
+  </script>
+</body>
+</html>
