@@ -1,6 +1,21 @@
-import json, secrets, hashlib
+import json, os, secrets, hashlib
 from datetime import date
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from dotenv import load_dotenv
+
+# Config (12-factor): dibaca dari environment; .env hanya membantu saat development
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+APP_ENV = os.getenv("APP_ENV", "development")
+HOST = os.getenv("HOST", "0.0.0.0")
+PORT = int(os.getenv("PORT", "5000"))
+CORS_ORIGIN = os.getenv("CORS_ORIGIN", "http://localhost:8000")
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL")
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
+if not ADMIN_EMAIL or not ADMIN_PASSWORD:
+    raise SystemExit("ADMIN_EMAIL dan ADMIN_PASSWORD wajib diisi (lihat .env.example)")
+if APP_ENV == "production" and ADMIN_PASSWORD == "admin123":
+    raise SystemExit("Ganti ADMIN_PASSWORD sebelum dijalankan di production")
 
 h = lambda p: hashlib.sha256(p.encode()).hexdigest()
 DB = {  # data hardcoded (tanpa database)
@@ -9,7 +24,7 @@ DB = {  # data hardcoded (tanpa database)
           {"id_alat":"A2","nama":"Router","kategori":"Jaringan","stok":5}],
  "peminjaman": []}
 KEY = {"mahasiswa":"nim","alat":"id_alat","peminjaman":"id_pinjam"}
-USERS = {"admin@lab.id":{"pw":h("admin123"),"role":"admin","nim":None}}
+USERS = {ADMIN_EMAIL:{"pw":h(ADMIN_PASSWORD),"role":"admin","nim":None}}
 TOKENS = {}
 find = lambda t,v: next((x for x in DB[t] if str(x[KEY[t]])==str(v)),None)
 
@@ -21,7 +36,7 @@ class H(BaseHTTPRequestHandler):
     def send(s, code, body=None):
         out = json.dumps(body if body is not None else {}).encode()
         s.send_response(code)
-        for k,v in (("Content-Type","application/json"),("Access-Control-Allow-Origin","*"),
+        for k,v in (("Content-Type","application/json"),("Access-Control-Allow-Origin",CORS_ORIGIN),
                     ("Access-Control-Allow-Headers","Content-Type, Authorization"),
                     ("Access-Control-Allow-Methods","GET, POST, PUT, DELETE, OPTIONS")):
             s.send_header(k,v)
@@ -84,7 +99,9 @@ class H(BaseHTTPRequestHandler):
                 if not active: return s.send(400, {"error":"Sudah kembali"})
                 item["tgl_dikembalikan"] = date.today().isoformat()
             elif m=="PUT":
-                item["batas_kembali"] = date.fromisoformat(b["batas_kembali"]).isoformat()
+                due = date.fromisoformat(b["batas_kembali"])
+                if due < date.fromisoformat(item["tgl_pinjam"]): return s.send(400, {"error":"Batas kembali salah"})
+                item["batas_kembali"] = due.isoformat()
                 return s.send(200)
             elif m=="DELETE": DB[t].remove(item)
             else: return s.send(405)
@@ -104,8 +121,13 @@ class H(BaseHTTPRequestHandler):
         if m=="DELETE" and item:
             if any(x[KEY[t]]==item[KEY[t]] and not x["tgl_dikembalikan"] for x in DB["peminjaman"]):
                 return s.send(400, {"error":"Masih ada peminjaman aktif"})
-            DB[t].remove(item); return s.send(200)
+            DB[t].remove(item)
+            if t=="mahasiswa":   # hapus juga akun dan sesi loginnya
+                for email in [e for e,x in USERS.items() if x["nim"]==item["nim"]]: del USERS[email]
+                for tok in [k for k,x in TOKENS.items() if x["nim"]==item["nim"]]: del TOKENS[tok]
+            return s.send(200)
         s.send(405)
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("0.0.0.0",5000), H).serve_forever()
+    print(f"LabPinjam API [{APP_ENV}] di {HOST}:{PORT}", flush=True)
+    ThreadingHTTPServer((HOST,PORT), H).serve_forever()

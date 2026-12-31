@@ -35,10 +35,9 @@
     </div>
   </footer>
 
+  <script src="config.js"></script>
   <script>
-    const API = location.port === "8000"
-      ? `http://${location.hostname}:5000/api`
-      : "/api";
+    const API = window.APP_CONFIG?.API_URL || "/api";
 
     let me = null;
     let tab = "dashboard";
@@ -121,7 +120,7 @@
               <button type="submit">${reg ? "DAFTAR" : "MASUK"}</button>
               ${btn(reg ? "Sudah punya akun? Masuk" : "Belum punya akun? Daftar", `auth(${!reg})`, "ghost")}
             </div>
-            ${!reg ? `<div class="demo-hint">Akun demo admin: <code>admin@lab.id</code> / <code>admin123</code></div>` : ""}
+            ${!reg ? `<div class="demo-hint">Akun admin diatur lewat konfigurasi server.</div>` : ""}
           </form>
         </div>
       `;
